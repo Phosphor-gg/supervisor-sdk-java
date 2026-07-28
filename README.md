@@ -67,6 +67,23 @@ for (var r : results) {
 }
 ```
 
+### Video Moderation
+
+Send the whole clip: the server picks the frames where the picture actually
+changes and moderates those. The 10 MB limit is checked locally, so an
+oversized clip fails before it is uploaded.
+
+```java
+byte[] clip = Files.readAllBytes(Path.of("clip.mp4"));
+
+var result = client.moderateVideo(clip);
+for (var frame : result.frames()) {
+    if (frame.flagged()) {
+        System.out.println(frame.timestampMs() + "ms: " + frame.labels());
+    }
+}
+```
+
 ### Username Check
 
 ```java

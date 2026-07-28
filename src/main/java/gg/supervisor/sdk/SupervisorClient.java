@@ -12,6 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -33,6 +34,13 @@ public class SupervisorClient {
         this.objectMapper = new ObjectMapper()
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     }
+
+    /**
+     * The largest clip the API accepts. Checked client side by
+     * {@link #moderateVideo(byte[])} so an oversized upload fails before it
+     * leaves the machine.
+     */
+    public static final int MAX_VIDEO_BYTES = 10 * 1024 * 1024;
 
     public static Builder builder() {
         return new Builder();
@@ -111,6 +119,44 @@ public class SupervisorClient {
                     request.model(), request.enabledLabels(), request.includeContext(), request.includeImplicit());
         }
         return this.request("POST", "/api/batch", request, new TypeReference<>() {});
+    }
+
+    /**
+     * Moderate a short video clip.
+     *
+     * <p>Send the whole file: the server decodes it, picks the frames where the
+     * picture actually changes rather than every frame, and moderates those.
+     * Requires the video-moderation entitlement on the account.
+     *
+     * <p>The size limit is checked here, so an oversized clip fails before it is
+     * uploaded rather than after.
+     *
+     * @param video the raw video bytes
+     * @return VideoModerationResponse with a per frame timestamp for anything flagged
+     * @throws IllegalArgumentException if the clip is over {@link #MAX_VIDEO_BYTES}
+     */
+    public VideoModerationResponse moderateVideo(byte[] video) {
+        return moderateVideo(VideoModerationRequest.builder().build(), video);
+    }
+
+    /**
+     * Moderate a short video clip with an explicit model or label set.
+     *
+     * @param options model, labels and implicit settings; its video field is ignored
+     * @param video the raw video bytes
+     * @return VideoModerationResponse with a per frame timestamp for anything flagged
+     * @throws IllegalArgumentException if the clip is over {@link #MAX_VIDEO_BYTES}
+     */
+    public VideoModerationResponse moderateVideo(VideoModerationRequest options, byte[] video) {
+        if (video.length > MAX_VIDEO_BYTES) {
+            throw new IllegalArgumentException(
+                    "video is " + video.length + " bytes, limit is " + MAX_VIDEO_BYTES
+                            + " (" + (MAX_VIDEO_BYTES / (1024 * 1024)) + "MB)");
+        }
+        VideoModerationRequest request = new VideoModerationRequest(
+                Base64.getEncoder().encodeToString(video),
+                options.model(), options.enabledLabels(), options.includeImplicit());
+        return this.request("POST", "/api/moderation/user/video", request, new TypeReference<>() {});
     }
 
     /**
