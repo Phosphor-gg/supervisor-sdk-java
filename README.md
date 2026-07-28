@@ -102,7 +102,7 @@ var result = platform.moderate(PlatformModerationRequest.builder()
 // Create checkout session
 var checkout = platform.createCheckout(PlatformCheckoutRequest.builder()
         .userEmail("user@example.com")
-        .tier(Tier.STANDARD)
+        .tier(Tier.PREMIUM)
         .billingCycle(BillingCycle.MONTHLY)
         .successUrl("https://yourapp.com/success")
         .cancelUrl("https://yourapp.com/cancel")
